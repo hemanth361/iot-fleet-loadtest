@@ -1,0 +1,31 @@
+# Load profiles. A real meter reports every 15-60 min; these compress time so a
+# run of seconds stresses the broker like a much larger fleet would.
+profiles:
+  smoke:            # CI on every push: small, fast, all fault types on
+    devices: 50
+    duration_s: 10
+    interval_s: 1.0
+    ramp_s: 1
+    faults: {packet_loss: 0.02, malformed_rate: 0.01, storm_at_s: 5, storm_fraction: 0.2}
+
+  steady:           # baseline throughput and latency, no faults
+    devices: 1000
+    duration_s: 60
+    interval_s: 2.0
+    ramp_s: 10
+
+  peak_demand:      # evening peak: everyone reports 4x as often for 20 s
+    devices: 1000
+    duration_s: 60
+    interval_s: 2.0
+    ramp_s: 10
+    burst_start_s: 25
+    burst_end_s: 45
+    burst_factor: 4
+
+  chaos:            # lossy uplinks, garbage frames, and 30% of the fleet reconnecting at once
+    devices: 1000
+    duration_s: 60
+    interval_s: 2.0
+    ramp_s: 10
+    faults: {packet_loss: 0.05, malformed_rate: 0.02, storm_at_s: 30, storm_fraction: 0.3}
