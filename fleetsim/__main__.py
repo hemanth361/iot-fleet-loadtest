@@ -11,7 +11,6 @@ from pathlib import Path
 from prometheus_client import start_http_server
 
 from . import aio
-from .broker import EmbeddedBroker
 from .device import BrokerConn
 from .gates import evaluate, load_gates
 from .metrics import PromMetrics
@@ -59,6 +58,8 @@ async def _run(args: argparse.Namespace) -> dict:
         start_http_server(args.metrics_port, addr="0.0.0.0", registry=prom.registry)
     async with contextlib.AsyncExitStack() as stack:
         if args.embedded_broker:
+            from .broker import EmbeddedBroker  # optional extra: amqtt is not needed against Mosquitto
+
             cert = key = None
             if args.ca:
                 ca_dir = Path(args.ca).parent

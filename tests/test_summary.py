@@ -35,3 +35,12 @@ def test_cli_summary(tmp_path, capsys):
     path.write_text(json.dumps(REPORT))
     assert main(["summary", str(path)]) == 0
     assert "| chaos |" in capsys.readouterr().out
+
+
+def test_cli_works_without_the_optional_embedded_broker():
+    """`pip install .` (no extras) must be enough to drive an external broker like Mosquitto."""
+    import subprocess
+    import sys
+
+    code = "import sys; sys.modules['amqtt'] = None; import fleetsim.__main__"
+    subprocess.run([sys.executable, "-c", code], check=True)
