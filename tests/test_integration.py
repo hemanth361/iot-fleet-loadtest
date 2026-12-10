@@ -35,6 +35,7 @@ def test_clean_fleet_delivers_everything(port):
     assert report["missing_seq"] == 0
     assert report["goodbyes"] == 20
     assert report["schedule_ratio"] > 0.9
+    assert 0 <= report["schedule_lag_p95_ms"] < 250
     assert all(g.passed for g in evaluate(report, load_gates(ROOT / "thresholds.yaml", "steady")))
 
 
@@ -48,6 +49,13 @@ def test_injected_faults_are_detected_exactly(port):
     assert report["storm_disconnects"] == 10
     assert report["connects"] == 30
     assert report["reconnect_p95_ms"] > 0
+
+
+def test_saturated_generator_is_caught_by_the_lag_gate(port):
+    """Ask one process for far more than it can send: the run must not look healthy."""
+    report = _run(LoadProfile("t", devices=100, duration_s=2, interval_s=0.002), port)
+    lag_gate = evaluate(report, {"schedule_lag_p95_ms": {"max": 250}})[0]
+    assert not lag_gate.passed, report["schedule_lag_p95_ms"]
 
 
 def test_tls_end_to_end(port, certs):

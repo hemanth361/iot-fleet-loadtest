@@ -14,14 +14,14 @@ profiles:
     interval_s: 2.0
     ramp_s: 10
 
-  peak_demand:      # evening peak: everyone reports 4x as often for 20 s
-    devices: 1000
+  peak_demand:      # evening peak: everyone reports 2x as often for 20 s (~1000 publishes/s)
+    devices: 1000     # 4x (~2000/s) saturates one Python process: see README "Findings"
     duration_s: 60
     interval_s: 2.0
     ramp_s: 10
     burst_start_s: 25
     burst_end_s: 45
-    burst_factor: 4
+    burst_factor: 2
 
   chaos:            # lossy uplinks, garbage frames, and 30% of the fleet reconnecting at once
     devices: 1000

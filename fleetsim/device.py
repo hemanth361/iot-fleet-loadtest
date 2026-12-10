@@ -88,6 +88,7 @@ class SmartMeter:
                     reconnect_ms = None if disconnected_at is None else (time.perf_counter() - disconnected_at) * 1000
                     self.counters.on_connect(reconnect_ms)
                     disconnected_at, backoff = None, 0.2
+                    session_start = loop.time()
                     try:
                         while not self._stopping:
                             await self._sleep(next_t - loop.time())
@@ -102,6 +103,8 @@ class SmartMeter:
                             if loop.time() < next_t:
                                 self._wake.clear()  # spurious wake
                                 continue
+                            if next_t >= session_start:  # backlog flushed after a reconnect is not lag
+                                self.counters.schedule_lag_ms.append((loop.time() - next_t) * 1000)
                             next_t += self.profile.interval_at(loop.time() - self.run_start)
                             await self._report(client, topic, faults.packet_loss, faults.malformed_rate)
                         if self._stopping:

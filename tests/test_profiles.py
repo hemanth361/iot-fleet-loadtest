@@ -8,7 +8,7 @@ def test_repo_profiles_load():
     profiles = load_profiles(ROOT / "profiles.yaml")
     assert {"smoke", "steady", "peak_demand", "chaos"} <= set(profiles)
     assert profiles["chaos"].faults.storm_fraction == 0.3
-    assert profiles["peak_demand"].burst_factor == 4
+    assert profiles["peak_demand"].burst_factor == 2
 
 
 def test_ramp_spreads_connects():

@@ -4,7 +4,8 @@ default:
   delivery_ratio: {min: 0.999}        # QoS1: what reached the broker must reach the collector
   loss_detection: {min: 1.0}          # every injected drop is found as a sequence gap
   malformed_detection: {min: 1.0}     # every corrupt frame is rejected, none parsed as valid
-  schedule_ratio: {min: 0.95}         # the generator kept up with its own schedule
+  schedule_ratio: {min: 0.95}         # the generator sent everything its schedule called for...
+  schedule_lag_p95_ms: {max: 250}     # ...and on time (a saturated generator catches up late)
   latency_ms.p95: {max: 250}
   connect_errors: {max: 0}
 

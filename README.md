@@ -18,7 +18,7 @@ from-scratch version of that kind of harness: no employer code or data.
 | Does the ingest side reject garbage? | 6 kinds of corrupt frames (truncated, non-JSON, binary, wrong type, missing field, out of range) are injected | every bad frame rejected, none parsed |
 | How fast is the pipe? | Publish timestamp in each reading → end-to-end latency at the collector | `p95 <= 250 ms` |
 | Does the fleet recover from a mass disconnect? | At `storm_at_s`, a share of meters drop their session at once and reconnect | reconnect `p95 <= 3000 ms` |
-| Did the load generator itself keep up? | Readings sent vs. readings the schedule called for (a load tool that can't hit its target rate reports flattering numbers) | `schedule_ratio >= 0.95` |
+| Did the load generator itself keep up? | Readings sent vs. readings the schedule called for, and how late each one went out (a saturated load tool reports its own queueing as "broker latency") | `schedule_ratio >= 0.95`, `schedule_lag_p95_ms <= 250` |
 
 ## Architecture
 
@@ -48,7 +48,7 @@ No Docker needed for the test suite. It runs real MQTT round trips against an in
 ```bash
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest -q                                             # 65 tests, ~15 s
+pytest -q                                             # 67 tests, ~20 s
 python -m fleetsim certs certs
 python -m fleetsim run --profile smoke --embedded-broker --broker 127.0.0.1:18883 --ca certs/ca.pem
 ```
@@ -73,7 +73,7 @@ Real meters report every 15 to 60 minutes. These profiles compress time, so a 60
 |---|---|---|---|---|
 | `smoke` | 50 | 1 s | 1 s ramp | 2% loss, 1% bad frames, 20% storm at 5 s |
 | `steady` | 1000 | 2 s | 10 s ramp | none |
-| `peak_demand` | 1000 | 2 s → 0.5 s | 4x reporting rate from 25 s to 45 s | none |
+| `peak_demand` | 1000 | 2 s → 1 s | 2x reporting rate from 25 s to 45 s | none |
 | `chaos` | 1000 | 2 s | 10 s ramp | 5% loss, 2% bad frames, 30% of the fleet reconnecting at 30 s |
 
 Gates live in [thresholds.yaml](thresholds.yaml). A missing or NaN metric fails closed.
@@ -96,6 +96,18 @@ Every injected drop and corrupt frame was detected, with zero false positives, a
 
 The `mosquitto-load` job runs `steady`, `peak_demand` and `chaos` against Mosquitto in Docker on a GitHub-hosted runner and writes this table to the job summary. Numbers are copied here once a run is green.
 
+## Findings
+
+**One Python process saturates at about 2,000 TLS publishes/s, before Mosquitto does.**
+The first CI run of `peak_demand` used a 4x burst (1000 meters at 0.5 s, so about 2000 publishes/s, plus 2000 receives/s on the collector in the same event loop).
+Every reading was still delivered (56,502 of 56,502), and `schedule_ratio` was 1.0 because the generator caught up after the burst. But end-to-end latency went to **p50 1,760 ms / p95 6,876 ms**, against **p95 1.9 ms** in `steady` on the same runner and broker
+([run 48585468962](https://github.com/hemanth361/iot-fleet-loadtest/actions/runs/48585468962)).
+A p50 in the seconds with zero loss is queueing, and the queue was in the harness's own event loop, not in the broker.
+Two changes came out of it:
+
+1. A `schedule_lag_p95_ms` gate, so a saturated generator fails as **"generator saturated"** instead of passing off its own backlog as broker latency. A test asks one process for 50k msg/s and asserts that this gate fails.
+2. `peak_demand` now uses a 2x burst, which one process sustains. Getting back to 4x and beyond needs the multi-process generator on the roadmap.
+
 ## Design notes and limits
 
 - **"Packet loss" is application-level.** A dropped reading consumes a sequence number and is never sent: a lost uplink frame as the backend sees it. Network-level loss (`tc netem` on the broker container) is on the roadmap. With QoS 1, TCP would mask most of it anyway; that difference is the point of the experiment.
@@ -109,7 +121,7 @@ The `mosquitto-load` job runs `steady`, `peak_demand` and `chaos` against Mosqui
 
 - mTLS with per-meter certs + ACLs per topic
 - `tc netem` packet loss and latency on the broker network
-- Multi-process generator for 10k+ meters
+- Multi-process generator (meters and collector in separate processes) to restore the 4x peak and reach 10k+ meters
 - Mosquitto `$SYS` broker metrics on the dashboard
 
 ## License

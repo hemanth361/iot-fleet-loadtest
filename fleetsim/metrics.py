@@ -43,6 +43,8 @@ class FleetCounters:
     storm_disconnects: int = 0
     publish_errors: int = 0
     reconnect_ms: list[float] = field(default_factory=list)
+    # how late each reading went out vs. its schedule; high values mean the generator is saturated
+    schedule_lag_ms: list[float] = field(default_factory=list)
 
     def on_publish(self) -> None:
         self.published += 1

@@ -55,6 +55,7 @@ class RunResult:
             "loss_detection": _ratio(missing, c.dropped),
             "malformed_detection": _ratio(col.malformed, c.malformed_sent),
             "schedule_ratio": _ratio(c.published + c.dropped, expected),
+            "schedule_lag_p95_ms": round(percentile(c.schedule_lag_ms, 95), 1) if c.schedule_lag_ms else None,
             "throughput_msg_s": round(col.received / p.duration_s, 1),
             "latency_ms": {k: round(v, 2) for k, v in lat.items()},
             "connects": c.connects,
