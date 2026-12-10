@@ -90,11 +90,17 @@ Each 60 s profile ran with `--devices 200 --embedded-broker --ca certs/ca.pem`. 
 | peak_demand | amqtt (embedded) / mqtts | 200 | 60 | 11313 | 188.6 | 6.31 | 13.5 | 15.99 | 1.0 | 0/0 | 0/0 | - | 6/6 |
 | chaos | amqtt (embedded) / mqtts | 200 | 60 | 5233 | 87.2 | 3.24 | 7.35 | 11.88 | 1.0 | 268/268 | 94/94 | 163.4 | 7/7 |
 
-Every injected drop and corrupt frame was detected, with zero false positives, and no QoS 1 message was lost.
+Every injected drop and corrupt frame was detected, with zero false positives, and no QoS 1 message was lost. These runs predate the `schedule_lag_p95_ms` gate, which is why the gate counts are one lower than in CI.
 
 ### CI: Mosquitto 2 over TLS, 1000 meters
 
-The `mosquitto-load` job runs `steady`, `peak_demand` and `chaos` against Mosquitto in Docker on a GitHub-hosted runner and writes this table to the job summary. Numbers are copied here once a run is green.
+Measured on a GitHub-hosted `ubuntu-latest` runner, with Mosquitto in Docker and the meters on the host, [run 48586950143](https://github.com/hemanth361/iot-fleet-loadtest/actions/runs/48586950143). The `mosquitto-load` job writes this table to its job summary on every push. Generator schedule lag p95 was 1.0 to 1.1 ms in all three runs, so these latencies belong to the broker path, not the harness.
+
+| Profile | Broker | Meters | Duration s | Published | Throughput msg/s | p50 ms | p95 ms | p99 ms | Delivery | Injected drops found | Bad frames caught | Storm reconnect p95 ms | Gates |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| steady | Mosquitto 2.0.20 / mqtts | 1000 | 60 | 27503 | 458.4 | 0.83 | 1.73 | 2.77 | 1.0 | 0/0 | 0/0 | - | 7/7 |
+| peak_demand | Mosquitto 2.0.20 / mqtts | 1000 | 60 | 37503 | 625.0 | 1.01 | 2.58 | 4.97 | 1.0 | 0/0 | 0/0 | - | 7/7 |
+| chaos | Mosquitto 2.0.20 / mqtts | 1000 | 60 | 26130 | 435.5 | 0.85 | 1.83 | 11.14 | 1.0 | 1372/1372 | 498/498 | 474.4 | 8/8 |
 
 ## Findings
 
